@@ -10,7 +10,8 @@ use Filament\Resources\Resource;
 use Filament\Forms\Form;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\PermohonanAllExport;
 use Filament\Tables\Actions\Action;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -19,7 +20,7 @@ class PermohonanResource extends Resource
     protected static ?string $model = Permohonan::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-document-text';
-    protected static ?string $navigationLabel = 'Kunjungan';
+    protected static ?string $navigationLabel = 'Semua Kunjungan';
     protected static ?string $modelLabel = 'Kunjungan';
     protected static ?string $pluralModelLabel = 'Kunjungan';
     protected static ?string $slug = 'kunjungan';
@@ -79,6 +80,11 @@ class PermohonanResource extends Resource
                 Tables\Columns\TextColumn::make('no')
                     ->label('No')
                     ->rowIndex(),
+
+                Tables\Columns\TextColumn::make('event.nama_event')
+                    ->label('Event')
+                    ->sortable()
+                    ->searchable(),
         
                 Tables\Columns\TextColumn::make('nama')
                     ->label('Nama')
@@ -120,53 +126,15 @@ class PermohonanResource extends Resource
             ])
             
             ->headerActions([
-                Action::make('exportCsv')
+                Action::make('exportExcel')
                     ->label('Export Excel')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->color('success')
-                    ->action(function (Table $table) {
-    
-                        $records = static::getEloquentQuery()->get();
-    
-                        return new StreamedResponse(function () use ($records) {
-                            $file = fopen('php://output', 'w');
-    
-                            // Header CSV
-                            fputcsv($file, [
-                                'No',
-                                'Nama',
-                                'Akun Sosmed',
-                                'Nomor HP',
-                                'Alamat',
-                                'Pekerjaan',
-                                'Status',
-                                'Dibuat Pada',
-                            ],';');
-    
-                            $no = 1;
-    
-                            foreach ($records as $item) {
-                                fputcsv($file, [
-                                    $no++,
-                                    $item->nama,
-                                    $item->akun_sosmed,
-                                    "'" . $item->nomor_hp, // diberi ' supaya Excel tidak mengubah format
-                                    $item->alamat,
-                                    $item->pekerjaan,
-                                    $item->status === 'belum diverifikasi'
-                                        ? 'Belum Diverifikasi'
-                                        : 'Sudah Diverifikasi',
-                                    $item->created_at
-                                        ? $item->created_at->format('d/m/Y H:i')
-                                        : '',
-                                ],';');
-                            }
-    
-                            fclose($file);
-                        }, 200, [
-                            "Content-Type"        => "text/csv",
-                            "Content-Disposition" => "attachment; filename=kunjungan-export.csv",
-                        ]);
+                    ->action(function () {
+                        $timestamp = now()->format('Y-m-d_H-i-s');
+                        $fileName = "semua-kunjungan-{$timestamp}.xlsx";
+
+                        return Excel::download(new PermohonanAllExport, $fileName);
                     })
             ])
         
@@ -180,7 +148,7 @@ class PermohonanResource extends Resource
                     ->visible(fn () => auth()->user()->role === 'register'),
             ])
             ->bulkActions([
-                Tables\Actions\DeleteBulkAction::make(),
+                // Tables\Actions\DeleteBulkAction::make(),
             ]);
     }
 
